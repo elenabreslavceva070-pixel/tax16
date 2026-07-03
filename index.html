@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тренажер · Диалог с банком</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #e8ecf0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Inter', -apple-system, sans-serif;
+            padding: 16px;
+            font-size: 13px;
+        }
+        .desktop {
+            width: 100%;
+            max-width: 900px;
+            background: #2d4a6a;
+            border-radius: 20px;
+            padding: 20px 24px 0px;
+            box-shadow: 0 40px 80px rgba(0, 0, 0, 0.6);
+            position: relative;
+            min-height: 620px;
+            display: flex;
+            flex-direction: column;
+            background-image: radial-gradient(ellipse at 20% 30%, #3a5f7a, #1d3347);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .gradient-indicator {
+            position: absolute;
+            top: 22px;
+            right: 24px;
+            left: 24px;
+            height: 10px;
+            border-radius: 8px;
+            background: linear-gradient(90deg, #1b5e20, #4caf50);
+            box-shadow: 0 0 30px rgba(76, 175, 80, 0.3);
+            transition: background 0.6s ease, box-shadow 0.6s ease;
+            z-index: 5;
+        }
+        .gradient-indicator.green { background: linear-gradient(90deg, #1b5e20, #4caf50, #66bb6a); box-shadow: 0 0 35px rgba(76,175,80,0.35); }
+        .gradient-indicator.yellow { background: linear-gradient(90deg, #4caf50, #f9a825, #ffca28); box-shadow: 0 0 40px rgba(249,168,37,0.4); }
+        .gradient-indicator.orange { background: linear-gradient(90deg, #f9a825, #ff9800, #e65100); box-shadow: 0 0 45px rgba(255,152,0,0.45); }
+        .gradient-indicator.red { background: linear-gradient(90deg, #ff9800, #ef5350, #b71c1c); box-shadow: 0 0 50px rgba(239,83,80,0.55); }
+        .indicator-dots {
+            position: absolute;
+            top: 36px;
+            right: 24px;
+            left: 24px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 6;
+            padding: 0 2px;
+        }
+        .indicator-dots span {
+            font-size: 9px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.3);
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            transition: color 0.6s ease;
+        }
+        .indicator-dots span.active-green { color: #66bb6a; text-shadow: 0 0 12px rgba(76,175,80,0.4); }
+        .indicator-dots span.active-yellow { color: #ffca28; text-shadow: 0 0 12px rgba(249,168,37,0.4); }
+        .indicator-dots span.active-orange { color: #ff9800; text-shadow: 0 0 12px rgba(255,152,0,0.4); }
+        .indicator-dots span.active-red { color: #ef5350; text-shadow: 0 0 12px rgba(239,83,80,0.4); }
+
+        .window {
+            position: absolute;
+            left: 24px;
+            right: 24px;
+            top: 54px;
+            bottom: 72px;
+            background: rgba(248, 251, 255, 0.97);
+            backdrop-filter: blur(12px);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            padding: 14px 18px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            transition: opacity 0.2s, transform 0.15s;
+            z-index: 10;
+        }
+        .window.hidden { opacity: 0; pointer-events: none; transform: scale(0.97); }
+        .window-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(0,0,0,0.06);
+            margin-bottom: 12px;
+            flex-shrink: 0;
+        }
+        .window-header .title {
+            font-weight: 600;
+            font-size: 15px;
+            color: #0b253f;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .window-header .title svg { width: 20px; height: 20px; stroke: #1a3b5e; stroke-width: 1.8; }
+        .window-body { flex: 1; overflow-y: auto; font-size: 13px; }
+        .window-body::-webkit-scrollbar { width: 4px; }
+        .window-body::-webkit-scrollbar-track { background: rgba(0,0,0,0.03); border-radius: 10px; }
+        .window-body::-webkit-scrollbar-thumb { background: #95CAFA; border-radius: 10px; }
+
+        .messenger { display: flex; flex-direction: column; height: 100%; }
+        .chat-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e9eff6;
+            margin-bottom: 12px;
+            flex-shrink: 0;
+        }
+        .chat-header .avatar {
+            width: 36px; height: 36px; border-radius: 36px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 600; font-size: 15px; color: white;
+            background: #1a5e3b;
+        }
+        .chat-header .contact { font-weight: 600; font-size: 15px; color: #0b253f; }
+        .chat-header .status { font-size: 12px; color: #43734b; margin-left: 4px; }
+        .chat-messages {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 4px;
+            padding-bottom: 6px;
+            min-height: 140px;
+            max-height: 400px;
+        }
+        .chat-messages::-webkit-scrollbar { width: 3px; }
+        .chat-messages::-webkit-scrollbar-thumb { background: #95CAFA; border-radius: 10px; }
+        .msg-wrapper {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            max-width: 88%;
+        }
+        .msg-wrapper.bot { align-self: flex-start; }
+        .msg-wrapper.user { align-self: flex-end; flex-direction: row-reverse; }
+        .msg-wrapper.system { align-self: center; max-width: 95%; }
+        .msg-wrapper.test { align-self: center; max-width: 100%; width: 100%; }
+        .msg-avatar {
+            width: 28px; height: 28px; border-radius: 28px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 600; font-size: 11px; color: white;
+            flex-shrink: 0; margin-top: 2px;
+        }
+        .msg-avatar.user { background: #2d7a5a; }
+        .msg-avatar.system { background: #6c7a8a; }
+        .msg-avatar.bank { background: #1a5e3b; }
+        .msg-bubble {
+            padding: 8px 14px;
+            border-radius: 14px;
+            font-size: 13px;
+            line-height: 1.45;
+            border: 1px solid #dce6f0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        }
+        .msg-wrapper.bot .msg-bubble {
+            background: #f2f8ff;
+            border-color: #c6d9ed;
+            border-left: 3px solid #95CAFA;
+            border-bottom-left-radius: 4px;
+        }
+        .msg-wrapper.user .msg-bubble {
+            background: #dce9fa;
+            border-color: #b3cce6;
+            border-right: 3px solid #95CAFA;
+            border-bottom-right-radius: 4px;
+        }
+        .msg-wrapper.system .msg-bubble {
+            background: #f0f4fa;
+            border-color: #cdd9e6;
+            border-left: 3px solid #8a9aa8;
+            border-bottom-left-radius: 4px;
+            text-align: center;
+            font-weight: 500;
+            color: #1a3450;
+        }
+        .msg-wrapper.test .msg-bubble {
+            background: #f8faff;
+            border-color: #d0d7e0;
+            border-left: 3px solid #1a3b5e;
+            border-bottom-left-radius: 4px;
+            text-align: left;
+            padding: 16px 18px;
+            max-width: 100%;
+            width: 100%;
+        }
+        .msg-bubble .name {
+            font-weight: 600;
+            color: #123456;
+            display: block;
+            font-size: 12px;
+            margin-bottom: 1px;
+        }
+        .msg-bubble .time { font-size: 10px; color: #8a9aa8; margin-top: 3px; display: block; text-align: right; }
+
+        .choice-options {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin: 8px 0 2px;
+            align-self: flex-start;
+            width: 100%;
+            max-width: 92%;
+        }
+        .choice-options .choice-btn {
+            background: white;
+            border: 1px solid #95CAFA;
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-weight: 500;
+            font-size: 12.5px;
+            color: #1a3450;
+            cursor: pointer;
+            transition: 0.12s;
+            text-align: left;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            width: 100%;
+        }
+        .choice-options .choice-btn:hover { background: #eaf2fc; border-color: #7bb5e8; }
+        .choice-options .choice-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        .test-option {
+            display: block;
+            padding: 6px 12px;
+            margin: 4px 0;
+            border-radius: 8px;
+            border: 1px solid #dce6f0;
+            cursor: pointer;
+            transition: 0.1s;
+            background: white;
+        }
+        .test-option:hover { background: #eaf2fc; }
+        .test-option input[type="radio"] { margin-right: 8px; }
+        .test-option.correct { background: #e8f5e9; border-color: #4caf50; }
+        .test-option.incorrect { background: #ffebee; border-color: #ef5350; }
+        .test-option.disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .taskbar-bottom {
+            position: absolute;
+            bottom: 0px; left: 0px; right: 0px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(16px);
+            padding: 4px 12px;
+            border-radius: 0 0 20px 20px;
+            border-top: 1px solid rgba(255,255,255,0.08);
+            z-index: 20;
+            height: 52px;
+        }
+        .taskbar-left { display: flex; gap: 4px; align-items: center; }
+        .taskbar-start {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: rgba(255,255,255,0.85);
+            font-size: 13px;
+            font-weight: 500;
+            padding: 4px 12px 4px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.15s;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid transparent;
+        }
+        .taskbar-start:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.1); }
+        .taskbar-start svg { width: 18px; height: 18px; fill: rgba(255,255,255,0.85); }
+        .taskbar-apps { display: flex; gap: 4px; align-items: center; }
+        .taskbar-app {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: rgba(255,255,255,0.7);
+            font-size: 12px;
+            padding: 4px 16px 4px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.15s;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid transparent;
+            min-width: 70px;
+            justify-content: center;
+            font-weight: 500;
+        }
+        .taskbar-app:hover { background: rgba(255,255,255,0.08); color: white; }
+        .taskbar-app.active { background: rgba(149,202,250,0.15); border-color: rgba(255,255,255,0.15); color: white; }
+        .taskbar-app svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.6; fill: none; }
+        .taskbar-app.chat-app { border-bottom: 3px solid #4fc3f7; }
+        .taskbar-app.active.chat-app { border-bottom: 3px solid #4fc3f7; background: rgba(79,195,247,0.12); }
+
+        .taskbar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: rgba(255,255,255,0.7);
+        }
+        .taskbar-icon-btn {
+            color: rgba(255,255,255,0.5);
+            cursor: pointer;
+            padding: 4px 6px;
+            border-radius: 4px;
+            transition: 0.15s;
+            border: 1px solid transparent;
+            background: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .taskbar-icon-btn:hover { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.8); }
+        .taskbar-icon-btn svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.8; fill: none; }
+
+        .taskbar-divider {
+            width: 1px;
+            height: 28px;
+            background: rgba(255,255,255,0.1);
+            margin: 0 2px;
+        }
+
+        .taskbar-clock {
+            font-size: 12px;
+            color: rgba(255,255,255,0.7);
+            padding: 2px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: 0.15s;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            line-height: 1.2;
+        }
+        .taskbar-clock:hover { background: rgba(255,255,255,0.06); }
+        .taskbar-clock .time { font-weight: 500; }
+        .taskbar-clock .date { font-size: 10px; opacity: 0.6; }
+
+        .final-overlay {
+            background: #f0f7ff;
+            border: 2px solid #1a3b5e;
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin: 10px 0;
+            text-align: center;
+            font-weight: 600;
+            font-size: 15px;
+            color: #0b253f;
+        }
+        .final-overlay.green { border-color: #2e7d32; background: #e8f5e9; color: #1b5e20; }
+        .final-overlay.yellow { border-color: #f9a825; background: #fff8e1; color: #6d4c00; }
+        .final-overlay.red { border-color: #c62828; background: #ffebee; color: #b71c1c; }
+
+        .explain-btn {
+            margin-top: 12px;
+            background: #1a3b5e;
+            color: white;
+            border: none;
+            padding: 8px 24px;
+            border-radius: 30px;
+            font-weight: 500;
+            font-size: 13px;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .explain-btn:hover { background: #0f2d4a; }
+
+        .test-nav {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 12px;
+            gap: 10px;
+            align-items: center;
+        }
+        .test-nav .nav-btn {
+            background: #1a3b5e;
+            color: white;
+            border: none;
+            padding: 6px 20px;
+            border-radius: 20px;
+            font-weight: 500;
+            font-size: 13px;
+            cursor: pointer;
+            transition: 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .test-nav .nav-btn:hover { background: #0f2d4a; }
+        .test-nav .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        @media (max-width: 640px) {
+            .desktop { padding: 12px 16px 0px; min-height: 600px; }
+            .window { left: 6px; right: 6px; top: 42px; bottom: 64px; padding: 10px 12px; border-radius: 12px; }
+            .gradient-indicator { left: 6px; right: 6px; top: 16px; }
+            .indicator-dots { left: 6px; right: 6px; top: 30px; }
+            .taskbar-app { padding: 4px 8px; min-width: 40px; font-size: 10px; }
+            .taskbar-app span { display: none; }
+            .taskbar-start span { display: none; }
+            .msg-wrapper { max-width: 96%; }
+            .msg-bubble { font-size: 12px; padding: 6px 12px; }
+            .choice-options .choice-btn { font-size: 12px; padding: 6px 12px; }
+            .indicator-dots span { font-size: 7px; }
+            .taskbar-clock .date { display: none; }
+            .taskbar-right .taskbar-divider { display: none; }
+        }
+    </style>
+</head>
+<body>
+<div class="desktop" id="app">
+    <div class="gradient-indicator green" id="indicatorBar"></div>
+    <div class="indicator-dots" id="indicatorDots">
+        <span class="active-green" id="dotGreen">● Зеленая</span>
+        <span id="dotYellow">● Желтая</span>
+        <span id="dotOrange">● Оранжевая</span>
+        <span id="dotRed">● Красная</span>
+    </div>
+
+    <div class="window" id="chatWindow">
+        <div class="window-header">
+            <div class="title"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Чат с банком</div>
+            <span style="font-size:12px; color:#43734b;">● онлайн</span>
+        </div>
+        <div class="window-body">
+            <div class="messenger">
+                <div class="chat-header">
+                    <div class="avatar">Б</div>
+                    <div><div class="contact">Служба поддержки банка</div><div style="font-size:12px; color:#6a7f96;">Менеджер</div></div>
+                </div>
+                <div class="chat-messages" id="chatMessages"></div>
+                <div id="choiceContainer"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="taskbar-bottom">
+        <div class="taskbar-left">
+            <div class="taskbar-start" id="startBtn">
+                <svg viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h18" stroke="rgba(255,255,255,0.85)" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span>Пуск</span>
+            </div>
+            <div class="taskbar-divider"></div>
+            <div class="taskbar-apps">
+                <div class="taskbar-app chat-app active">
+                    <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    <span>Чат</span>
+                </div>
+            </div>
+        </div>
+        <div class="taskbar-right">
+            <button class="taskbar-icon-btn" id="resetBtn" title="Обновить тренажер">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+            <div class="taskbar-divider"></div>
+            <div class="taskbar-icon-btn wifi-icon">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.94 0"/><circle cx="12" cy="20" r="1"/></svg>
+            </div>
+            <div class="taskbar-icon-btn sound-icon">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            </div>
+            <div class="taskbar-divider"></div>
+            <div class="taskbar-clock" id="clock">
+                <span class="time" id="clockTime">10:30</span>
+                <span class="date" id="clockDate">30.06.2026</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ===== ДИАЛОГ С ПРАВИЛЬНЫМИ ПЕРЕХОДАМИ =====
+        const dialogSteps = [
+            // ШАГ 1
+            {
+                id: 's1',
+                text: `Добрый день.
+
+По вашему расчетному счету введены ограничения.
+
+Система мониторинга выявила крупный платеж новому контрагенту.
+
+Проводится проверка в рамках внутреннего контроля банка.`,
+                choices: [
+                    { text: 'Добрый день. Подскажите, какая операция вызвала вопросы?', correct: true, next: 's2' },
+                    { text: 'Разблокируйте счет сегодня, нам срочно нужно провести платеж.', correct: false, next: 's2' },
+                    { text: 'Это ошибка. Мы всегда работаем честно.', correct: false, next: 's2' }
+                ]
+            },
+
+            // ШАГ 2
+            {
+                id: 's2',
+                text: `Для начала проверки банку необходимо получить подтверждающие документы по операции.`,
+                choices: [
+                    { text: 'Какие документы нужно предоставить?', correct: true, next: 's3' },
+                    { text: 'Можно сначала снять ограничения, а документы предоставить позже?', correct: false, next: 's3' }
+                ]
+            },
+
+            // ШАГ 3
+            {
+                id: 's3',
+                text: `Необходимо предоставить:
+
+• договор;
+• платежное поручение;
+• пояснение экономического смысла операции.
+
+Документы принимаются только через личный кабинет.`,
+                choices: [
+                    { text: 'Подготовлю комплект и загружу через личный кабинет.', correct: true, next: 's4' },
+                    { text: 'Отправлю документы на электронную почту.', correct: false, next: 's4' },
+                    { text: 'Привезу документы в отделение банка.', correct: false, next: 's4' }
+                ]
+            },
+
+            // ШАГ 4
+            {
+                id: 's4',
+                text: `После получения полного комплекта документов банк начнет проверку.
+
+Обычно она занимает от одного до семи рабочих дней.`,
+                choices: [
+                    { text: 'Хорошо. Постараюсь направить документы сегодня.', correct: true, next: 's5' },
+                    { text: 'Тогда просто подожду окончания проверки.', correct: false, next: 's5_alt' }
+                ]
+            },
+
+            // ШАГ 5А — ответ на "Подожду"
+            {
+                id: 's5_alt',
+                text: `Нет. Подождать не получится. Нужно предоставить полный пакет документов. Только после этого мы снимем ограничения.`,
+                choices: [
+                    { text: 'Хорошо, тогда постараюсь сегодня.', correct: true, next: 's6' },
+                    { text: 'Руководитель в командировке, не все документы подписаны.', correct: false, next: 's6' }
+                ]
+            },
+
+            // ШАГ 5 — ответ на "Постараюсь сегодня"
+            {
+                id: 's5',
+                text: `Отлично. У вас есть доступ в личный кабинет банка для загрузки документов?`,
+                choices: [
+                    { text: 'Да, доступ есть.', correct: true, next: 's8' },
+                    { text: 'Нет, не получается войти — телефон для восстановления остался в офисе.', correct: false, next: 's7' }
+                ]
+            },
+
+            // ШАГ 6 — клиент сказал "Руководитель в командировке..."
+            {
+                id: 's6',
+                text: `Загрузите те документы, которые уже готовы. Это покажет вашу добросовестность и ускорит процесс.
+
+У вас есть доступ в личный кабинет?`,
+                choices: [
+                    { text: 'Да, доступ есть.', correct: true, next: 's8' },
+                    { text: 'Нет, не получается войти.', correct: false, next: 's7' }
+                ]
+            },
+
+            // ШАГ 7 — нет доступа
+            {
+                id: 's7',
+                text: `В таком случае сначала восстановите доступ через техническую поддержку.
+
+После восстановления документы можно будет загрузить через личный кабинет.`,
+                choices: [
+                    { text: 'Сначала восстановлю доступ, затем направлю документы.', correct: true, next: 's9' },
+                    { text: 'Тогда отправлю документы по электронной почте.', correct: false, next: 's7_wrong' }
+                ]
+            },
+
+            // ШАГ 7_WRONG — клиент ошибся, выбрал "отправлю по почте"
+            {
+                id: 's7_wrong',
+                text: `К сожалению, это неверное решение.
+
+Мы ранее уже сообщали, что документы принимаются ТОЛЬКО через личный кабинет.
+
+Отправка по электронной почте не допускается — это нарушает политику безопасности банка и требования внутреннего контроля.
+
+Правильный порядок действий:
+1. Восстановить доступ в личный кабинет через техподдержку.
+2. Загрузить документы через личный кабинет.
+
+Попробуйте еще раз, выбрав правильный вариант.`,
+                choices: [
+                    { text: '✅ Понял. Сначала восстановлю доступ, затем загружу документы.', correct: true, next: 's9' },
+                    { text: '❌ Всё равно отправлю по почте.', correct: false, next: 's7_wrong' }
+                ]
+            },
+
+            // ШАГ 9 — после восстановления доступа
+            {
+                id: 's9',
+                text: `Отлично. После восстановления доступа загрузите документы.
+
+Также обратите внимание: по контрагенту ООО "Регион" нам нужно пояснение по займу на крупную сумму.`,
+                choices: [
+                    { text: 'Контрагент еще не вернул подписанный экземпляр.', correct: true, next: 's10' },
+                    { text: 'Да, все документы в порядке.', correct: false, next: 's10' }
+                ]
+            },
+
+            // ШАГ 8 — есть доступ
+            {
+                id: 's8',
+                text: `Отлично. Ждем от вас документы.
+
+Также обратите внимание: по контрагенту ООО "Регион" нам нужно пояснение по займу на крупную сумму.`,
+                choices: [
+                    { text: 'Хорошо, загружу все документы. Контрагент еще не вернул подписанный экземпляр.', correct: true, next: 's10' },
+                    { text: 'Да, все документы в порядке.', correct: false, next: 's10' }
+                ]
+            },
+
+            // ШАГ 10
+            {
+                id: 's10',
+                text: `В таком случае загрузите пояснение. При необходимости банк дополнительно запросит договор, подписанный обеими сторонами.`,
+                choices: [
+                    { text: 'Хорошо. Загружу пояснение и постараюсь получить подписанный экземпляр.', correct: true, next: 's11' },
+                    { text: 'Подожду, пока контрагент подпишет договор, и только потом отправлю документы.', correct: false, next: 's11' }
+                ]
+            },
+
+            // ШАГ 11
+            {
+                id: 's11',
+                text: `Обращаем внимание: если подтверждающие документы не будут представлены, банк вправе отказать в дальнейшем обслуживании и расторгнуть договор банковского счета.`,
+                choices: [
+                    { text: 'Не буду затягивать с подготовкой документов.', correct: true, next: null },
+                    { text: 'Посмотрим, может быть документы вообще не понадобятся.', correct: false, next: null }
+                ]
+            }
+        ];
+
+        const stepMap = {};
+        dialogSteps.forEach(s => { stepMap[s.id] = s; });
+
+        let currentStepId = 's1';
+        let mistakes = 0;
+        let totalAnswers = 0;
+        let isWaitingForChoice = false;
+        let dialogComplete = false;
+        let zone = 'green';
+
+        const chatMessages = document.getElementById('chatMessages');
+        const choiceContainer = document.getElementById('choiceContainer');
+        const indicatorBar = document.getElementById('indicatorBar');
+        const dotGreen = document.getElementById('dotGreen');
+        const dotYellow = document.getElementById('dotYellow');
+        const dotOrange = document.getElementById('dotOrange');
+        const dotRed = document.getElementById('dotRed');
+        const resetBtn = document.getElementById('resetBtn');
+        const startBtn = document.getElementById('startBtn');
+        const clockTime = document.getElementById('clockTime');
+        const clockDate = document.getElementById('clockDate');
+
+        const testQuestions = [
+            {
+                question: 'Вы обнаружили, что расчетный счет компании заблокирован. Что вы сделаете в первую очередь?',
+                options: [
+                    'Сразу попробую провести платеж через другой банк, не выясняя причину блокировки.',
+                    'Свяжусь с персональным менеджером или службой поддержки банка и уточню причину ограничения.',
+                    'Направлю претензию в налоговую инспекцию.'
+                ],
+                correct: 1,
+                explanation: 'Сначала нужно получить объяснение именно у банка: при внутренней проверке он видит статус операции, причину ограничения и может указать требуемые действия.'
+            },
+            {
+                question: 'Что вы выясните у банка после ограничения счета, чтобы выбрать правильную стратегию действий?',
+                options: [
+                    'Причину ограничения, фамилию сотрудника, который оформил блокировку.',
+                    'Причину ограничения, правовое основание и предполагаемый срок проверки.',
+                    'Причину ограничения, остаток на счете и дату последнего платежа.'
+                ],
+                correct: 1,
+                explanation: 'Без причины и основания нельзя понять, это проверка по внутренним правилам банка, по 115-ФЗ или ограничение по налоговым причинам.'
+            },
+            {
+                question: 'Какой порядок действий наиболее корректен при блокировке счета по налоговым причинам?',
+                options: [
+                    'Сначала попытаюсь решить вопрос по телефону с налоговой.',
+                    'Направлю в банк письменное пояснение, что у нас все отчеты сданы.',
+                    'Получу у банка копию решения ФНС, уточню требования и начну взаимодействовать с налоговой.'
+                ],
+                correct: 2,
+                explanation: 'При налоговой блокировке ключевым является взаимодействие с ФНС: нужно понять, какое решение стало основанием, и выполнить требуемые действия.'
+            },
+            {
+                question: 'Какой итог проверки банка по ограниченным операциям возможен после предоставления клиентом документов?',
+                options: [
+                    'Разблокировка, дополнительный запрос либо сохранение ограничений до завершения проверки.',
+                    'Разблокировка в день отправки документов.',
+                    'Расторжение договора банковского счета.'
+                ],
+                correct: 0,
+                explanation: 'После анализа банк может принять разные решения: снять ограничение, попросить дополнительные подтверждения или продолжить мониторинг.'
+            }
+        ];
+
+        let testStep = 0;
+        let testCorrect = 0;
+        let testAnswered = false;
+
+        function setTraffic(state) {
+            zone = state;
+            indicatorBar.className = 'gradient-indicator ' + state;
+            [dotGreen, dotYellow, dotOrange, dotRed].forEach(el => el.className = '');
+            if (state === 'green') dotGreen.className = 'active-green';
+            else if (state === 'yellow') dotYellow.className = 'active-yellow';
+            else if (state === 'orange') dotOrange.className = 'active-orange';
+            else if (state === 'red') dotRed.className = 'active-red';
+        }
+
+        function updateTraffic() {
+            if (totalAnswers === 0) { setTraffic('green'); return; }
+            const ratio = mistakes / totalAnswers;
+            if (ratio === 0) setTraffic('green');
+            else if (ratio <= 0.3) setTraffic('green');
+            else if (ratio <= 0.5) setTraffic('yellow');
+            else if (ratio <= 0.7) setTraffic('orange');
+            else setTraffic('red');
+        }
+
+        function getTime() {
+            return new Date().toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+        }
+
+        function addMessage(type, text) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'msg-wrapper ' + type;
+            
+            let avatar = '';
+            let avatarClass = '';
+            let nameHtml = '';
+            
+            if (type === 'bot') {
+                avatar = 'Б';
+                avatarClass = 'bank';
+                nameHtml = '<span class="name">Менеджер банка</span>';
+            } else if (type === 'user') {
+                avatar = 'Я';
+                avatarClass = 'user';
+                nameHtml = '<span class="name">Вы</span>';
+            } else if (type === 'system') {
+                avatar = 'ℹ';
+                avatarClass = 'system';
+                nameHtml = '<span class="name">Система</span>';
+            } else if (type === 'test') {
+                avatar = '📝';
+                avatarClass = 'system';
+                nameHtml = '<span class="name">Тестирование</span>';
+                wrapper.style.maxWidth = '100%';
+                wrapper.style.width = '100%';
+            }
+            
+            let bubbleClass = 'msg-bubble';
+            if (type === 'test') bubbleClass += ' test';
+            
+            wrapper.innerHTML = `
+                <div class="msg-avatar ${avatarClass}">${avatar}</div>
+                <div class="${bubbleClass}">${nameHtml}${text}<span class="time">${getTime()}</span></div>
+            `;
+            chatMessages.appendChild(wrapper);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function clearChoices() { choiceContainer.innerHTML = ''; }
+
+        function showStep(stepId) {
+            const step = stepMap[stepId];
+            if (!step) {
+                dialogComplete = true;
+                showFinalResult();
+                return;
+            }
+
+            currentStepId = stepId;
+            addMessage('bot', step.text);
+            
+            if (step.choices && step.choices.length > 0) {
+                setTimeout(() => {
+                    showChoices(step.choices);
+                }, 400);
+            } else {
+                setTimeout(() => {
+                    const keys = Object.keys(stepMap);
+                    const idx = keys.indexOf(stepId);
+                    if (idx < keys.length - 1) {
+                        showStep(keys[idx + 1]);
+                    } else {
+                        dialogComplete = true;
+                        showFinalResult();
+                    }
+                }, 600);
+            }
+        }
+
+        function showChoices(choices) {
+            clearChoices();
+            if (!choices || choices.length === 0) {
+                return;
+            }
+            
+            const container = document.createElement('div');
+            container.className = 'choice-options';
+            const letters = ['А', 'Б', 'В', 'Г', 'Д'];
+            choices.forEach((c, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.textContent = `${letters[i] || (i+1)}. ${c.text}`;
+                btn.dataset.correct = c.correct ? 'true' : 'false';
+                btn.dataset.next = c.next || null;
+                btn.dataset.index = i;
+                container.appendChild(btn);
+            });
+            choiceContainer.appendChild(container);
+            isWaitingForChoice = true;
+        }
+
+        choiceContainer.addEventListener('click', function(e) {
+            const btn = e.target.closest('.choice-btn');
+            if (!btn) return;
+            if (btn.disabled) return;
+            if (!isWaitingForChoice) return;
+            if (dialogComplete) return;
+
+            const isCorrect = btn.dataset.correct === 'true';
+            const nextStepId = btn.dataset.next;
+            const text = btn.textContent.replace(/^[А-Я]\.\s*/, '');
+            
+            totalAnswers++;
+            if (!isCorrect) mistakes++;
+            updateTraffic();
+
+            addMessage('user', text);
+
+            const allBtns = choiceContainer.querySelectorAll('.choice-btn');
+            allBtns.forEach(b => {
+                b.disabled = true;
+            });
+
+            isWaitingForChoice = false;
+
+            setTimeout(() => {
+                if (nextStepId) {
+                    showStep(nextStepId);
+                } else {
+                    const keys = Object.keys(stepMap);
+                    const idx = keys.indexOf(currentStepId);
+                    if (idx < keys.length - 1) {
+                        showStep(keys[idx + 1]);
+                    } else {
+                        dialogComplete = true;
+                        showFinalResult();
+                    }
+                }
+            }, 600);
+        });
+
+        function showFinalResult() {
+            const ratio = totalAnswers > 0 ? mistakes / totalAnswers : 0;
+            let zoneColor = 'green';
+            let message = '';
+            
+            if (ratio === 0 || ratio <= 0.2) {
+                zoneColor = 'green';
+                message = '🟢 Зеленая зона<br><br>Вы грамотно построили диалог с банком. Не спорили с менеджером, сразу выяснили причину ограничений, запросили перечень документов и организовали их подготовку. Такой подход помогает начать проверку без лишних задержек и повышает вероятность быстрого снятия ограничений.';
+            } else if (ratio <= 0.5) {
+                zoneColor = 'yellow';
+                message = '🟡 Желтая зона<br><br>Вы нашли причину блокировки, но в нескольких моментах потеряли время: пытались отправить документы не тем способом или откладывали подготовку полного пакета. В реальной работе такие действия могут увеличить срок проверки и задержать проведение платежей.';
+            } else {
+                zoneColor = 'red';
+                message = '🔴 Красная зона<br><br>Вы сосредоточились на требованиях немедленно разблокировать счет, но не выяснили порядок проверки и не подготовили документы. В результате банк не смог начать проверку вовремя, а ограничения сохранились. При работе с банком важно сначала понять причину блокировки и только затем действовать по установленной процедуре.';
+            }
+            
+            setTraffic(zoneColor);
+            
+            const finalDiv = document.createElement('div');
+            finalDiv.className = 'final-overlay ' + zoneColor;
+            
+            if (zoneColor === 'green') {
+                finalDiv.innerHTML = message;
+                chatMessages.appendChild(finalDiv);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+                return;
+            }
+            
+            finalDiv.innerHTML = message + '<br><br><button class="explain-btn" id="startTestBtn">📝 Пройти тестирование</button>';
+            chatMessages.appendChild(finalDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            document.getElementById('startTestBtn').addEventListener('click', function() {
+                this.style.display = 'none';
+                startTest();
+            });
+        }
+
+        function startTest() {
+            testStep = 0;
+            testCorrect = 0;
+            testAnswered = false;
+            addMessage('system', 'Чтобы вы разобрались в теме, пройдите тестирование, обновите тренажер и еще раз пообщайтесь с менеджером.');
+            showTestQuestion();
+        }
+
+        function showTestQuestion() {
+            if (testStep >= testQuestions.length) {
+                showTestResult();
+                return;
+            }
+
+            const q = testQuestions[testStep];
+            const letters = ['А', 'Б', 'В', 'Г'];
+            let optionsHtml = '';
+            q.options.forEach((opt, i) => {
+                optionsHtml += `
+                    <label class="test-option" data-optindex="${i}">
+                        <input type="radio" name="test_q" value="${i}">
+                        ${letters[i]}. ${opt}
+                    </label>
+                `;
+            });
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'msg-wrapper test';
+            wrapper.id = 'testQuestionWrapper';
+            wrapper.innerHTML = `
+                <div class="msg-bubble test">
+                    <div style="font-weight:600;color:#0b253f;margin-bottom:8px;font-size:14px;">
+                        Вопрос ${testStep+1} из ${testQuestions.length}
+                    </div>
+                    <div style="font-weight:500;color:#0b253f;margin-bottom:10px;">${q.question}</div>
+                    ${optionsHtml}
+                    <div id="testFeedback" style="margin-top:8px;font-size:13px;display:none;"></div>
+                    <div class="test-nav">
+                        <button class="nav-btn" id="submitTestAnswer" style="background:#1a3b5e;">Ответить</button>
+                        <button class="nav-btn" id="nextTestQuestion" disabled style="background:#4a6a8a;">
+                            Следующий →
+                        </button>
+                    </div>
+                </div>
+            `;
+            chatMessages.appendChild(wrapper);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            testAnswered = false;
+
+            document.getElementById('submitTestAnswer').addEventListener('click', function() {
+                if (testAnswered) return;
+                
+                const container = document.getElementById('testQuestionWrapper');
+                const selected = container.querySelector('input[name="test_q"]:checked');
+                const feedback = container.querySelector('#testFeedback');
+                const options = container.querySelectorAll('.test-option');
+
+                if (!selected) {
+                    feedback.style.display = 'block';
+                    feedback.style.color = '#c62828';
+                    feedback.textContent = '⚠️ Выберите вариант ответа.';
+                    return;
+                }
+
+                const selectedIndex = parseInt(selected.value);
+                const isCorrect = selectedIndex === q.correct;
+                if (isCorrect) testCorrect++;
+                testAnswered = true;
+
+                options.forEach((opt, idx) => {
+                    opt.classList.remove('correct', 'incorrect');
+                    opt.style.cursor = 'default';
+                    if (idx === q.correct) opt.classList.add('correct');
+                    if (idx === selectedIndex && !isCorrect) opt.classList.add('incorrect');
+                    const radio = opt.querySelector('input[type="radio"]');
+                    if (radio) radio.disabled = true;
+                });
+
+                feedback.style.display = 'block';
+                feedback.style.color = '#1a3450';
+                feedback.innerHTML = `
+                    <div style="background:#f0f7ff;padding:10px 14px;border-radius:8px;margin-top:4px;">
+                        <div style="font-weight:600;color:#0b253f;">${isCorrect ? '✅ Верно!' : '❌ Неверно.'}</div>
+                        <div style="margin-top:4px;">${q.explanation}</div>
+                    </div>
+                `;
+
+                this.disabled = true;
+                document.getElementById('nextTestQuestion').disabled = false;
+            });
+
+            document.getElementById('nextTestQuestion').addEventListener('click', function() {
+                if (!testAnswered) return;
+                testStep++;
+                const oldWrapper = document.getElementById('testQuestionWrapper');
+                if (oldWrapper) oldWrapper.remove();
+                showTestQuestion();
+            });
+        }
+
+        function showTestResult() {
+            const total = testQuestions.length;
+            const percent = Math.round((testCorrect / total) * 100);
+            let verdict = '';
+            if (percent === 100) { verdict = 'Отлично! Вы усвоили материал на 100%.'; }
+            else if (percent >= 75) { verdict = 'Хороший результат! Рекомендуем повторить вопросы, где были ошибки.'; }
+            else if (percent >= 50) { verdict = 'Стоит повторить материал и пройти тест заново.'; }
+            else { verdict = 'Рекомендуем вернуться к изучению материала и пройти тест повторно.'; }
+
+            addMessage('system', `
+                📊 <b>Результат тестирования</b><br>
+                Правильных ответов: ${testCorrect} из ${total} (${percent}%)<br>
+                ${verdict}
+                <br><br>
+                <button class="explain-btn" id="restartAfterTestBtn">🔄 Обновить тренажер и пройти заново</button>
+            `);
+
+            setTimeout(() => {
+                const restartBtn = document.getElementById('restartAfterTestBtn');
+                if (restartBtn) {
+                    restartBtn.addEventListener('click', function() {
+                        resetAll();
+                    });
+                }
+            }, 100);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            clockTime.textContent = now.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+            clockDate.textContent = now.toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit', year:'numeric' });
+        }
+        updateClock();
+        setInterval(updateClock, 10000);
+
+        function resetAll() {
+            chatMessages.innerHTML = '';
+            choiceContainer.innerHTML = '';
+            currentStepId = 's1';
+            mistakes = 0;
+            totalAnswers = 0;
+            dialogComplete = false;
+            isWaitingForChoice = false;
+            testStep = 0;
+            testCorrect = 0;
+            testAnswered = false;
+            setTraffic('green');
+            showStep('s1');
+        }
+
+        resetBtn.addEventListener('click', resetAll);
+        startBtn.addEventListener('click', resetAll);
+
+        resetAll();
+
+    })();
+</script>
+</body>
+</html>
